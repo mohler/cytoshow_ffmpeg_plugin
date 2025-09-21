@@ -119,6 +119,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 	private Frame frame_ARGB;
 	private Java2DFrameConverter converter;
 	private FFmpegFrameRecorder recorder;
+	private double videoQualityCRF;
 
 	// default formats for encoders
 	static final Map<String, String> defaultFormats;
@@ -148,8 +149,8 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 //			IJ.showMessage("FFmpeg Viseo Import/Export", "Please restart ImageJ to proceed with installation of necessary JavaCV libraries.");
 //		}
 
-		if (!checkJavaCV(minimalRequiredVersion, true, "ffmpeg"))
-			return;
+//		if (!checkJavaCV(minimalRequiredVersion, true, "ffmpeg"))
+//			return;
 		// System.setProperty("org.bytedeco.javacpp.logger", "slf4j");
 		// System.setProperty("org.bytedeco.javacpp.logger.debug", "true");
 		FFmpegLogCallback.set();
@@ -360,6 +361,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 		gd.addNumericField("Video_frame_width", frameWidth, 0);
 		gd.addNumericField("Frame_rate", 25.0, 3);
 		int br = (int) ((frameWidth * frameHeight * 25L) / 10240L);
+		gd.addNumericField("VideoQualityCRF", -1,0);
 		gd.addNumericField("Video_bitrate", br < 128 ? 128 : br, 0);
 
 		gd.addChoice("Format", formats, formats[initialFormatIndex]);
@@ -584,6 +586,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 		}
 		desiredWidth = (int) Math.abs(gd.getNextNumber());
 		fps = Math.abs(gd.getNextNumber());
+		videoQualityCRF = gd.getNextNumber();
 		bitRate = (int) Math.abs(gd.getNextNumber()) * 1024;
 
 		gd.setSmartRecording(false); // force recording of the format and encoder settings
@@ -806,7 +809,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 			return;
 		}
 
-		if (!initRecorder(path, imp.getWidth(), imp.getHeight(), desiredWidth, frameRate, bRate, vFormat, codecCode,
+		if (!initRecorder(path, imp.getWidth(), imp.getHeight(), desiredWidth, frameRate, videoQualityCRF, bRate, vFormat, codecCode,
 				customVEnc, vKeys, vOptions))
 			return;
 
@@ -1021,7 +1024,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 		videoWidth = vWidth + (vWidth % 8 == 0 ? 0 : (8 - vWidth % 8));
 		videoHeight = vHeight + (vHeight % 8 == 0 ? 0 : (8 - vHeight % 8));
 
-		return initialized = initRecorder(path, videoWidth, videoHeight, AV_PIX_FMT_NONE, frameRate, bRate,
+		return initialized = initRecorder(path, videoWidth, videoHeight, AV_PIX_FMT_NONE, frameRate, videoQualityCRF, bRate,
 				AV_CODEC_ID_MPEG4, null, "avi", 10, null, null);
 	}
 
@@ -1045,7 +1048,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 	 * @param vKeys       a list of additional video option keys
 	 * @param vOptions    a list of corresponding options
 	 */
-	private boolean initRecorder(String path, int srcWidth, int srcHeght, int vWidth, double frameRate, int bRate,
+	private boolean initRecorder(String path, int srcWidth, int srcHeght, int vWidth, double frameRate, double vidQualCRF, int bRate,
 			String video_format, int codec_code, String v_codec_custom, ArrayList<String> vKeys,
 			ArrayList<String> vOptions) {
 		if (vWidth < 8) {
@@ -1085,7 +1088,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 			return false;
 		}
 		int v_codec = encCodes[codec_code];
-		return initialized = initRecorder(path, videoWidth, videoHeight, AV_PIX_FMT_NONE, frameRate, bRate, v_codec,
+		return initialized = initRecorder(path, videoWidth, videoHeight, AV_PIX_FMT_NONE, frameRate, videoQualityCRF, bRate, v_codec,
 				v_codec_custom, video_format, 0, vKeys, vOptions);
 	}
 
@@ -1105,7 +1108,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 	 * @param vKeys     a list of additional video option keys
 	 * @param vOptions  a list of corresponding options
 	 */
-	public boolean initRecorder(String path, int vWidth, int vHeight, int pixFmt, double frameRate, int bRate,
+	public boolean initRecorder(String path, int vWidth, int vHeight, int pixFmt, double frameRate, double vidQualCRF, int bRate,
 			int vcodec, String vcodecName, String vFmt, int gopSize, ArrayList<String> vKeys,
 			ArrayList<String> vOptions) {
 
@@ -1125,7 +1128,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 		bitRate = bRate;
 		converter = new Java2DFrameConverter();
 		try {
-			recorder = FFmpegFrameRecorder.createDefault(path, vWidth, vHeight);
+			this.recorder = FFmpegFrameRecorder.createDefault(path, vWidth, vHeight);
 		} catch (Exception e1) {
 			e1.printStackTrace();
 		}
@@ -1145,6 +1148,7 @@ public class FFmpeg_FrameRecorder implements AutoCloseable, PlugInFilter {
 		format_name = oformat.name().getString();
 
 		recorder.setFormat(format_name);
+		recorder.setVideoQuality(videoQualityCRF);
 
 		AVCodec enc;
 		if (vcodec > AV_CODEC_ID_NONE) {

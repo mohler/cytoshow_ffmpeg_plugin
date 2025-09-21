@@ -119,8 +119,8 @@ public class FFmpeg_FrameReader extends VirtualStack implements AutoCloseable, P
 //			IJ.showMessage("FFmpeg Viseo Import/Export", "Please restart ImageJ to proceed with installation of necessary JavaCV libraries.");
 //		}
 
-		if (!checkJavaCV(minimalRequiredVersion, true, "ffmpeg"))
-			return;
+//		if (!checkJavaCV(minimalRequiredVersion, true, "ffmpeg"))
+//			return;
 		// System.setProperty("org.bytedeco.javacpp.logger", "slf4j");
 		// System.setProperty("org.bytedeco.javacpp.logger.debug", "true");
 		FFmpegLogCallback.set();
